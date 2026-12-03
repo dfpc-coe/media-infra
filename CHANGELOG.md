@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v9.16.0 - 2026-12-03
+
+- :arrow_up: Update MediaMTX to 1.22.1
+
 ### v9.15.1 - 2026-11-17
 
 - :bug: Install `libatomic` in the final image so the amd64 Node 26 runtime can start
