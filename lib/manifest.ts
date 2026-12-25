@@ -5,6 +5,7 @@ import { generateSignedUrl } from './signing.js';
 import type { Config } from './config.js';
 import NodeCache from 'node-cache';
 import Err from '@openaddresses/batch-error';
+import { isLocalUpstream } from './upstream.js';
 
 export class Manifest {
     static readonly URI_TAGS = ['#EXT-X-MAP', '#EXT-X-MEDIA', '#EXT-X-PART', '#EXT-X-PRELOAD-HINT'];
@@ -20,10 +21,21 @@ export class Manifest {
         config: Config,
         cache: NodeCache
     ): string {
-        const absoluteUrl = new URL(uri, baseUrl).href;
+        const resolved = new URL(uri, baseUrl);
+
+        if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
+            throw new Err(400, null, `Unsupported media segment protocol: ${resolved.protocol}`);
+        }
+
+        const absoluteUrl = resolved.href;
+
+        if (isLocalUpstream(absoluteUrl) !== isLocalUpstream(baseUrl)) {
+            throw new Err(400, null, 'Media segment address is not permitted');
+        }
+
         const resourceHash = Manifest.resourceHash(absoluteUrl);
 
-        const ext = path.parse(new URL(absoluteUrl).pathname).ext;
+        const ext = path.parse(resolved.pathname).ext;
 
         if (!ext || ext.length <= 1) {
             throw new Err(400, null, `Unsupported media segment type: ${ext}`);

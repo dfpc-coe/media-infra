@@ -30,6 +30,7 @@
         "@openaddresses/cloudfriend": "^7.0.0",
         "@openaddresses/deploy": "^10.0.0",
         "@sinclair/typebox": "^0.34.41",
+        "@tak-ps/node-safeurl": "^1.11.0",
         "cors": "^2.8.5",
         "jsonwebtoken": "^9.0.2",
         "m3u8-parser": "^7.2.0",

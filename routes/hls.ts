@@ -10,6 +10,7 @@ import { getCloudTAKPath } from '../lib/persist.js';
 import { Manifest } from '../lib/manifest.js';
 import Err from '@openaddresses/batch-error';
 import { isHLSPath } from '../lib/payload.js';
+import { upstreamFetch, isLocalUpstream, LOCAL_HLS_ORIGIN } from '../lib/upstream.js';
 
 const REQUEST_HEADER_ALLOWLIST = ['authorization', 'user-agent', 'accept', 'accept-language', 'accept-encoding', 'range', 'if-range', 'if-none-match', 'if-modified-since'];
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
@@ -32,10 +33,16 @@ export function getUpstreamRequestMethod(method: string): 'GET' | 'HEAD' {
 
 export function getPlaylistUpstreamUrl(stream: string, proxy: string | null | undefined): URL {
     if (proxy && isHLSPath(proxy)) {
-        return new URL(proxy);
+        const url = new URL(proxy);
+
+        if (isLocalUpstream(url)) {
+            throw new Err(400, null, 'Proxy address is not permitted');
+        }
+
+        return url;
     }
 
-    return new URL(`http://localhost:8888/${stream}/index.m3u8`);
+    return new URL(`${LOCAL_HLS_ORIGIN}/${stream}/index.m3u8`);
 }
 
 type AbortAwareEmitter = {
@@ -183,7 +190,7 @@ export default async function router(schema: Schema, config: Config) {
                 const headers = getProxyRequestHeaders(req.headers);
                 const method = getUpstreamRequestMethod(req.method);
 
-                const resPlaylist = await fetch(realUrl, {
+                const resPlaylist = await upstreamFetch(realUrl, {
                     method,
                     headers
                 });
@@ -213,7 +220,7 @@ export default async function router(schema: Schema, config: Config) {
                 const headers = getProxyRequestHeaders(req.headers);
                 const method = getUpstreamRequestMethod(req.method);
 
-                const resPlaylist = await fetch(url, {
+                const resPlaylist = await upstreamFetch(url, {
                     method,
                     headers
                 });
@@ -272,7 +279,7 @@ export default async function router(schema: Schema, config: Config) {
             const headers = getProxyRequestHeaders(req.headers);
             const method = getUpstreamRequestMethod(req.method);
 
-            const segmentResp = await fetch(realUrl, { method, headers, signal });
+            const segmentResp = await upstreamFetch(realUrl, { method, headers, signal });
 
             res.status(segmentResp.status);
 
