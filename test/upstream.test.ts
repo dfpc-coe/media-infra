@@ -7,6 +7,7 @@ import { guardedAgent } from '@tak-ps/node-safeurl';
 import { Manifest } from '../lib/manifest.js';
 import { upstreamFetch, isLocalUpstream } from '../lib/upstream.js';
 import { getPlaylistUpstreamUrl } from '../routes/hls.js';
+import type { Config } from '../lib/config.js';
 
 async function listen(handler: http.RequestListener): Promise<{ origin: string; hits: string[]; close: () => void }> {
     const hits: string[] = [];
@@ -16,7 +17,7 @@ async function listen(handler: http.RequestListener): Promise<{ origin: string; 
         handler(req, res);
     });
 
-    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => { srv.listen(0, '127.0.0.1', resolve); });
 
     return {
         origin: `http://127.0.0.1:${(srv.address() as AddressInfo).port}`,
@@ -38,7 +39,7 @@ test('isLocalUpstream', () => {
 });
 
 test('Manifest.rewrite upstream boundaries', async (t) => {
-    const config = { SigningSecret: 'secret' } as any;
+    const config = { SigningSecret: 'secret' } as Config;
 
     await t.test('remote playlist cannot name the local MediaMTX output', () => {
         const cache = new NodeCache();
@@ -81,7 +82,7 @@ test('getPlaylistUpstreamUrl refuses a proxy naming the local MediaMTX output', 
 
 test('upstreamFetch', async (t) => {
     await t.test('refuses an internal address without connecting', async () => {
-        const internal = await listen((req, res) => res.end('secret'));
+        const internal = await listen((req, res) => { res.end('secret'); });
 
         try {
             await assert.rejects(upstreamFetch(`${internal.origin}/secret.ts`), { status: 403 });
@@ -96,7 +97,7 @@ test('upstreamFetch', async (t) => {
     });
 
     await t.test('refuses a redirect to an internal address', async () => {
-        const internal = await listen((req, res) => res.end('secret'));
+        const internal = await listen((req, res) => { res.end('secret'); });
         const upstream = await listen((req, res) => {
             if (req.url === '/redirect.ts') {
                 res.writeHead(302, { location: `${internal.origin}/secret.ts` });

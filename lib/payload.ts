@@ -14,10 +14,10 @@ export function createPayload(path: Static<typeof CloudTAKRemotePath>): Static<t
             source: path.proxy,
             sourceOnDemand: true
         };
-    } else {
-        return {
-            name: path.path,
-            record: path.recording,
-        };
     }
+
+    return {
+        name: path.path,
+        record: path.recording,
+    };
 }

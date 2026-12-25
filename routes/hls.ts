@@ -66,7 +66,7 @@ export function getProxyRequestHeaders(
         const value = headers[header];
         if (typeof value === 'string') {
             forwardedHeaders[header] = value;
-        } else if (Array.isArray(value) && value.length) {
+        } else if (Array.isArray(value) && value.length > 0) {
             forwardedHeaders[header] = value.join(', ');
         }
     }
@@ -119,9 +119,9 @@ export function getUpstreamErrorDetail(body: string): string | null {
 
     // MediaMTX returns errors as { "status": "error", "error": "<reason>" }
     try {
-        const parsed = JSON.parse(text);
+        const parsed: unknown = JSON.parse(text);
 
-        if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+        if (typeof parsed === 'object' && parsed !== null && 'error' in parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
             return parsed.error.trim().slice(0, 512);
         }
 
@@ -182,77 +182,55 @@ export default async function router(schema: Schema, config: Config) {
         }),
     }, async (req, res) => {
         try {
+            let upstream: string | URL;
+
             if (req.query.token) {
                 const decoded = verifySignedUrl(config.SigningSecret, req.params.stream, req.query.token);
 
-                if (!decoded || typeof decoded === 'boolean') {
+                if (decoded === false) {
                     throw new Err(403, null, 'Invalid or expired signed URL');
                 }
 
                 const realUrl = cache.get<string>(`${req.params.stream}-${decoded.hash}`);
                 if (!realUrl) {
-                    return res.status(404).json({ error: 'Resource not found or expired' });
-                }
-
-                const headers = getProxyRequestHeaders(req.headers, realUrl);
-                const method = getUpstreamRequestMethod(req.method);
-
-                const resPlaylist = await upstreamFetch(realUrl, {
-                    method,
-                    headers
-                });
-
-                if (!resPlaylist.ok) {
-                    await throwPlaylistError(resPlaylist);
-                }
-
-                res.status(resPlaylist.status);
-
-                if (req.method === 'HEAD') {
-                    res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-                    res.end();
+                    res.status(404).json({ error: 'Resource not found or expired' });
                     return;
                 }
 
-                const m3u8Content = await resPlaylist.text();
-
-                const newM3U8 = Manifest.rewrite(m3u8Content, realUrl, req.params.stream, config, cache);
-
-                res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-                res.send(newM3U8);
+                upstream = realUrl;
             } else {
                 const cloudtakPath = await getCloudTAKPath(config, req.params.stream);
                 assertLeaseReadable(cloudtakPath, req.headers.authorization);
 
-                const url = getPlaylistUpstreamUrl(req.params.stream, cloudtakPath.proxy);
-
-                const headers = getProxyRequestHeaders(req.headers, url);
-                const method = getUpstreamRequestMethod(req.method);
-
-                const resPlaylist = await upstreamFetch(url, {
-                    method,
-                    headers
-                });
-
-                if (!resPlaylist.ok) {
-                    await throwPlaylistError(resPlaylist);
-                }
-
-                res.status(resPlaylist.status);
-
-                if (req.method === 'HEAD') {
-                    res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-                    res.end();
-                    return;
-                }
-
-                const m3u8Content = await resPlaylist.text();
-
-                const newM3U8 = Manifest.rewrite(m3u8Content, url.href, req.params.stream, config, cache);
-
-                res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-                res.send(newM3U8);
+                upstream = getPlaylistUpstreamUrl(req.params.stream, cloudtakPath.proxy);
             }
+
+            const headers = getProxyRequestHeaders(req.headers, upstream);
+            const method = getUpstreamRequestMethod(req.method);
+
+            const resPlaylist = await upstreamFetch(upstream, {
+                method,
+                headers
+            });
+
+            if (!resPlaylist.ok) {
+                await throwPlaylistError(resPlaylist);
+            }
+
+            res.status(resPlaylist.status);
+
+            if (req.method === 'HEAD') {
+                res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+                res.end();
+                return;
+            }
+
+            const m3u8Content = await resPlaylist.text();
+
+            const newM3U8 = Manifest.rewrite(m3u8Content, String(upstream), req.params.stream, config, cache);
+
+            res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+            res.send(newM3U8);
         } catch (err) {
             Err.respond(err, res);
         }
@@ -275,13 +253,14 @@ export default async function router(schema: Schema, config: Config) {
         try {
             const decoded = verifySignedUrl(config.SigningSecret, req.params.stream, req.query.token);
 
-            if (!decoded || typeof decoded === 'boolean') {
+            if (decoded === false) {
                 throw new Err(403, null, 'Invalid or expired signed URL');
             }
 
             const realUrl = cache.get<string>(`${req.params.stream}-${decoded.hash}`);
             if (!realUrl) {
-                return res.status(404).json({ error: 'Resource not found or expired' });
+                res.status(404).json({ error: 'Resource not found or expired' });
+                return;
             }
 
             // Convert to fetch

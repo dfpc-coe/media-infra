@@ -22,13 +22,13 @@ export default async function proxy(
     res: Response
 ): Promise<void> {
     try {
-        if (!opts.headers) opts.headers = {};
+        opts.headers ??= {};
 
         let body: string | Buffer | undefined;
 
-        if (opts.body && typeof opts.body === 'object' && !(opts.body instanceof Buffer)) {
+        if (typeof opts.body === 'object' && !(opts.body instanceof Buffer)) {
             body = JSON.stringify(opts.body);
-            if (!opts.headers['content-type']) opts.headers['content-type'] = 'application/json';
+            opts.headers['content-type'] ??= 'application/json';
         } else {
             body = opts.body;
         }
@@ -65,11 +65,11 @@ export default async function proxy(
         res.writeHead(resp.status, filteredHeaders);
 
         if (resp.body) {
-            const reader = resp.body.getReader();
+            const reader: ReadableStreamDefaultReader<Uint8Array> = resp.body.getReader();
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
-                if (value) res.write(Buffer.from(value));
+                res.write(Buffer.from(value));
             }
         }
 

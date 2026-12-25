@@ -4,7 +4,7 @@ import { fetch } from 'undici';
 import jwt from 'jsonwebtoken';
 
 // Log levels supported by MediaMTX - anything else causes MediaMTX to refuse to start
-const LOGLEVELS = ['error', 'warn', 'info', 'debug'];
+const LOGLEVELS = new Set(['error', 'warn', 'info', 'debug']);
 const DEFAULT_LOGLEVEL = 'info';
 
 const LOGLEVEL = resolveLogLevel();
@@ -13,14 +13,10 @@ const AUTH_ADDRESS = 'http://127.0.0.1:9995/auth';
 // Default CoTURN listening port (coturn-infra coturn.conf listening-port)
 const COTURN_PORT = 3478;
 
-const webrtcAdditionalHosts = resolveWebRTCAdditionalHosts();
-const webrtcEncryption = configureACMCertificate();
-const coturn = await resolveCoturnConfig();
-
 const yaml = generateConfig(
-    webrtcAdditionalHosts,
-    webrtcEncryption,
-    coturn
+    resolveWebRTCAdditionalHosts(),
+    configureACMCertificate(),
+    await resolveCoturnConfig()
 );
 
 fs.writeFileSync('/mediamtx.yml', yaml);
@@ -37,7 +33,7 @@ function resolveLogLevel(): string {
 
     if (!level) return DEFAULT_LOGLEVEL;
 
-    if (!LOGLEVELS.includes(level)) {
+    if (!LOGLEVELS.has(level)) {
         console.error(`warn - Unknown MEDIAMTX_LOGLEVEL "${level}", falling back to ${DEFAULT_LOGLEVEL}`);
         return DEFAULT_LOGLEVEL;
     }
@@ -144,9 +140,13 @@ function configureACMCertificate(): boolean {
             { stdio: 'pipe' }
         );
 
-        const certData = JSON.parse(fs.readFileSync(exportFile, 'utf8'));
+        const certData = JSON.parse(fs.readFileSync(exportFile, 'utf8')) as {
+            Certificate?: string;
+            CertificateChain?: string;
+            PrivateKey: string;
+        };
 
-        const cert = (certData.Certificate || '') + '\n' + (certData.CertificateChain || '');
+        const cert = (certData.Certificate ?? '') + '\n' + (certData.CertificateChain ?? '');
         fs.writeFileSync('/server.crt', cert, { mode: 0o644 });
 
         const encryptedKey = certData.PrivateKey;
@@ -160,7 +160,7 @@ function configureACMCertificate(): boolean {
         fs.chmodSync('/server.key', 0o600);
     } finally {
         for (const f of [passphraseFile, exportFile, encryptedKeyFile]) {
-            try { fs.unlinkSync(f); } catch { /* ignore */ }
+            fs.rmSync(f, { force: true });
         }
     }
 

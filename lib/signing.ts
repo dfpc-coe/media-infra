@@ -14,7 +14,7 @@ export const SEGMENT_TOKEN_TTL_SECONDS = 10 * 60;
  */
 export const PLAYLIST_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
-const PLAYLIST_EXTENSIONS = ['m3u8', 'm3u'];
+const PLAYLIST_EXTENSIONS = new Set(['m3u8', 'm3u']);
 
 /**
  * Sign a proxied resource URL, returning the lifetime granted alongside it so
@@ -26,7 +26,7 @@ export function generateSignedUrl(
     hash: string,
     type: string
 ): { url: string; expires: number } {
-    const expires = PLAYLIST_EXTENSIONS.includes(type.toLowerCase())
+    const expires = PLAYLIST_EXTENSIONS.has(type.toLowerCase())
         ? PLAYLIST_TOKEN_TTL_SECONDS
         : SEGMENT_TOKEN_TTL_SECONDS;
 

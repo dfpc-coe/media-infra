@@ -15,7 +15,7 @@ const DEFAULT_PLATFORMS = 'linux/amd64,linux/arm64';
 
 const images = process.argv.slice(2);
 
-if (!images.length) {
+if (images.length === 0) {
     console.error('usage: npx tsx bin/multiarch.ts <image-ref> [<image-ref>...]');
     process.exit(1);
 }
@@ -32,15 +32,19 @@ for (const image of images) {
     try {
         raw = String(execFileSync('docker', ['buildx', 'imagetools', 'inspect', '--raw', image]));
     } catch (err) {
-        console.error(`not ok - failed to inspect ${image}: ${err instanceof Error ? err.message : err}`);
+        console.error(`not ok - failed to inspect ${image}: ${err instanceof Error ? err.message : String(err)}`);
         failures++;
         continue;
     }
 
-    const manifest = JSON.parse(raw);
+    const manifest = JSON.parse(raw) as {
+        manifests?: Array<{
+            platform?: { os: string; architecture: string; variant?: string };
+        }>;
+    };
 
     const provided = new Set<string>();
-    for (const entry of manifest.manifests || []) {
+    for (const entry of manifest.manifests ?? []) {
         const platform = entry.platform;
 
         // Attestation manifests report as unknown/unknown
@@ -50,7 +54,7 @@ for (const image of images) {
         if (platform.variant) provided.add(`${platform.os}/${platform.architecture}/${platform.variant}`);
     }
 
-    if (!provided.size) {
+    if (provided.size === 0) {
         console.error(`not ok - ${image} is a single-platform image, expected: ${required.join(', ')}`);
         failures++;
         continue;
@@ -58,7 +62,7 @@ for (const image of images) {
 
     const missing = required.filter((platform) => !provided.has(platform));
 
-    if (missing.length) {
+    if (missing.length > 0) {
         console.error(`not ok - ${image} missing platforms: ${missing.join(', ')} (has: ${Array.from(provided).join(', ')})`);
         failures++;
     } else {
@@ -66,4 +70,4 @@ for (const image of images) {
     }
 }
 
-process.exit(failures ? 1 : 0);
+process.exit(failures > 0 ? 1 : 0);

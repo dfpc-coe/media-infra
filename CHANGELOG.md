@@ -12,6 +12,14 @@
 
 ### Pending Release
 
+### v9.19.0 - 2026-12-25
+
+- :bug: A Video Lease source (RTSP, RTMP or SRT) could answer with a redirect to an internal address, which MediaMTX followed without a check - a user could watch a stream on the internal network through a public address of their own. The MediaMTX build now refuses to connect a source to an internal address, at the moment of connecting and after a redirect - Credit @beartester34 - BTY-2026-12-23-Media-Server-Camera-Redirect-SSRF
+- :rocket: Internal sources on the CloudTAK `media::proxy::allow` list are permitted for RTSP, RTMP, SRT and outside HLS sources. The list is read from `GET /api/video/proxy` on every sync - until CloudTAK has that route, every internal source is refused
+- :white_check_mark: Add tests for the source address check, run during the image build, and for the allow list sync
+- :arrow_up: Update to TypeScript 7
+- :rocket: Replace ESLint with type-aware `oxlint`, run before the tests, and fix the issues it reported
+
 ### v9.18.0 - 2026-12-24
 
 - :bug: A Video Lease with an outside HLS source was served without checking the read username & password of a secure Lease or its expiration - anyone knowing the path of the Lease could watch it without the password, and after it expired. The playlist route now refuses an expired Lease and requires the read login when the Lease has one - Credit @beartester34 - BTY-2026-12-23-Secure-Lease-Outside-Source-No-Password

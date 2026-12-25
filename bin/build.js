@@ -32,14 +32,18 @@ function login() {
     return new Promise((resolve, reject) => {
         const $ = CP.exec(`
             aws ecr get-login-password \
-                --region $\{AWS_REGION\} \
+                --region $\{AWS_REGION} \
             | docker login \
                 --username AWS \
-                --password-stdin "$\{AWS_ACCOUNT_ID\}.dkr.ecr.$\{AWS_REGION\}.amazonaws.com"
+                --password-stdin "$\{AWS_ACCOUNT_ID}.dkr.ecr.$\{AWS_REGION}.amazonaws.com"
 
         `, (err) => {
-            if (err) return reject(err);
-            return resolve();
+            if (err) {
+                reject(err);
+                return;
+            }
+
+            resolve();
         });
 
         $.stdout.pipe(process.stdout);
@@ -50,17 +54,21 @@ function login() {
 
 function tak() {
     return new Promise((resolve, reject) => {
-        const image = `${process.env.AWS_ACCOUNT_ID}.dkr.ecr.${process.env.AWS_REGION}.amazonaws.com/tak-vpc-${process.env.Environment}-cloudtak-media:${process.env.GITSHA}`;
+        const tag = `${process.env.AWS_ACCOUNT_ID}.dkr.ecr.${process.env.AWS_REGION}.amazonaws.com/tak-vpc-${process.env.Environment}-cloudtak-media:${process.env.GITSHA}`;
         const $ = CP.exec(`
             docker buildx build \
-                --builder "$\{BUILDX_BUILDER\}" \
-                --platform "$\{DOCKER_PLATFORMS\}" \
-                --tag "${image}" \
+                --builder "$\{BUILDX_BUILDER}" \
+                --platform "$\{DOCKER_PLATFORMS}" \
+                --tag "${tag}" \
                 --push \
                 .
         `, (err) => {
-            if (err) return reject(err);
-            return resolve(image);
+            if (err) {
+                reject(err);
+                return;
+            }
+
+            resolve(tag);
         });
 
         $.stdout.pipe(process.stdout);
@@ -68,15 +76,19 @@ function tak() {
     });
 }
 
-function verify(image) {
+function verify(ref) {
     console.error('ok - verifying multiarch manifest');
 
     return new Promise((resolve, reject) => {
         const $ = CP.exec(`
-            npx --yes tsx bin/multiarch.ts "${image}"
+            npx --yes tsx bin/multiarch.ts "${ref}"
         `, (err) => {
-            if (err) return reject(err);
-            return resolve();
+            if (err) {
+                reject(err);
+                return;
+            }
+
+            resolve();
         });
 
         $.stdout.pipe(process.stdout);
@@ -89,17 +101,21 @@ function ensureBuilder() {
 
     return new Promise((resolve, reject) => {
         const $ = CP.exec(`
-            docker buildx inspect "$\{BUILDX_BUILDER\}" >/dev/null 2>&1 \
+            docker buildx inspect "$\{BUILDX_BUILDER}" >/dev/null 2>&1 \
             || docker buildx create \
-                --name "$\{BUILDX_BUILDER\}" \
+                --name "$\{BUILDX_BUILDER}" \
                 --driver docker-container \
                 --use
 
-            docker buildx use "$\{BUILDX_BUILDER\}"
-            docker buildx inspect --bootstrap "$\{BUILDX_BUILDER\}"
+            docker buildx use "$\{BUILDX_BUILDER}"
+            docker buildx inspect --bootstrap "$\{BUILDX_BUILDER}"
         `, (err) => {
-            if (err) return reject(err);
-            return resolve();
+            if (err) {
+                reject(err);
+                return;
+            }
+
+            resolve();
         });
 
         $.stdout.pipe(process.stdout);
@@ -116,10 +132,14 @@ function ensureBinfmt() {
                 --privileged \
                 --rm \
                 tonistiigi/binfmt \
-                --install "$\{DOCKER_BINFMTS\}"
+                --install "$\{DOCKER_BINFMTS}"
         `, (err) => {
-            if (err) return reject(err);
-            return resolve();
+            if (err) {
+                reject(err);
+                return;
+            }
+
+            resolve();
         });
 
         $.stdout.pipe(process.stdout);
@@ -133,8 +153,8 @@ function sha() {
         'rev-parse', 'HEAD'
     ]);
 
-    if (!git.stdout) throw Error('Is this a git repo? Could not determine GitSha');
-    return String(git.stdout).replace(/\n/g, '');
+    if (!git.stdout) throw new Error('Is this a git repo? Could not determine GitSha');
+    return String(git.stdout).replaceAll('\n', '');
 
 }
 

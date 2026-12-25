@@ -7,6 +7,7 @@ import {
     SEGMENT_TOKEN_TTL_SECONDS
 } from '../lib/signing.js';
 import NodeCache from 'node-cache';
+import type { Config } from '../lib/config.js';
 
 function tokenClaims(signedUrl: string) {
     const token = new URL(`http://example.com${signedUrl}`).searchParams.get('token');
@@ -33,7 +34,7 @@ test('Manifest.rewrite', async (t) => {
 
         const baseUrl = 'http://example.com/stream/123/';
         const streamId = 'test-stream';
-        const config = { SigningSecret: 'secret' } as any;
+        const config = { SigningSecret: 'secret' } as Config;
         const cache = new NodeCache();
 
         const rewritten = Manifest.rewrite(manifest, baseUrl, streamId, config, cache);
@@ -43,11 +44,11 @@ test('Manifest.rewrite', async (t) => {
         // Check EXT-X-MEDIA rewrite
         const mediaLine = lines.find(l => l.startsWith('#EXT-X-MEDIA:TYPE=AUDIO'));
         assert.ok(mediaLine, 'Media line found');
-        assert.match(mediaLine!, /URI="\/stream\/test-stream\/segment\.m3u8\?token=[a-zA-Z0-9._-]+"/, 'Media URI rewritten correctly');
-        assert.match(mediaLine!, /,LANGUAGE="en"$/, 'Media attributes preserved after URI rewrite');
+        assert.match(mediaLine, /URI="\/stream\/test-stream\/segment\.m3u8\?token=[a-zA-Z0-9._-]+"/, 'Media URI rewritten correctly');
+        assert.match(mediaLine, /,LANGUAGE="en"$/, 'Media attributes preserved after URI rewrite');
 
         // Check Stream Inf URI rewrite
-        const lastLine = lines[lines.length - 1];
+        const lastLine = lines.at(-1) ?? '';
         assert.match(lastLine, /\/stream\/test-stream\/segment\.m3u8\?token=[a-zA-Z0-9._-]+/, 'Stream URI rewritten correctly');
     });
 
@@ -63,7 +64,7 @@ segment0.ts
 
         const baseUrl = 'http://example.com/stream/123/index.m3u8';
         const streamId = 'test-stream';
-        const config = { SigningSecret: 'secret' } as any;
+        const config = { SigningSecret: 'secret' } as Config;
         const cache = new NodeCache();
 
         const rewritten = Manifest.rewrite(manifest, baseUrl, streamId, config, cache);
@@ -78,7 +79,7 @@ segment0.ts
     await t.test('reuses deterministic hashes for repeated URI rewrites', () => {
         const baseUrl = 'http://example.com/stream/123/index.m3u8';
         const streamId = 'test-stream';
-        const config = { SigningSecret: 'secret' } as any;
+        const config = { SigningSecret: 'secret' } as Config;
         const cache = new NodeCache();
 
         const first = Manifest.rewriteSignedUrl('segment0.ts', baseUrl, streamId, config, cache);
@@ -90,8 +91,8 @@ segment0.ts
         assert.ok(firstToken);
         assert.ok(secondToken);
 
-        const decodedFirst = verifySignedUrl(config.SigningSecret, streamId, firstToken!);
-        const decodedSecond = verifySignedUrl(config.SigningSecret, streamId, secondToken!);
+        const decodedFirst = verifySignedUrl(config.SigningSecret, streamId, firstToken);
+        const decodedSecond = verifySignedUrl(config.SigningSecret, streamId, secondToken);
 
         if (decodedFirst === false || decodedSecond === false) {
             assert.fail('Signed URLs should verify successfully');
@@ -108,7 +109,7 @@ segment0.ts
         // segment-length token would 403 mid-playback
         const baseUrl = 'http://example.com/stream/123/playlist.m3u8';
         const streamId = 'test-stream';
-        const config = { SigningSecret: 'secret' } as any;
+        const config = { SigningSecret: 'secret' } as Config;
         const cache = new NodeCache();
 
         const signed = Manifest.rewriteSignedUrl('chunklist_w560439810.m3u8', baseUrl, streamId, config, cache);
@@ -118,14 +119,14 @@ segment0.ts
         assert.equal(claims.exp - claims.iat, PLAYLIST_TOKEN_TTL_SECONDS, 'Playlist token should outlive a viewing session');
 
         const cacheTtl = cache.getTtl(`${streamId}-${claims.hash}`);
-        assert.ok(cacheTtl && cacheTtl - Date.now() > SEGMENT_TOKEN_TTL_SECONDS * 1000,
+        assert.ok(cacheTtl !== undefined && cacheTtl - Date.now() > SEGMENT_TOKEN_TTL_SECONDS * 1000,
             'Playlist cache entry must outlive the token it signs');
     });
 
     await t.test('keeps media segment tokens short lived', () => {
         const baseUrl = 'http://example.com/stream/123/chunklist.m3u8';
         const streamId = 'test-stream';
-        const config = { SigningSecret: 'secret' } as any;
+        const config = { SigningSecret: 'secret' } as Config;
         const cache = new NodeCache();
 
         const signed = Manifest.rewriteSignedUrl('media_w560439810_606179.ts', baseUrl, streamId, config, cache);

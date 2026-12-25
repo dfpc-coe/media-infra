@@ -1,13 +1,12 @@
 import { fetch } from 'undici';
 import type { RequestInit, Dispatcher } from 'undici';
-import { guardedAgent, BLOCKED_CODE } from '@tak-ps/node-safeurl';
+import { BLOCKED_CODE } from '@tak-ps/node-safeurl';
+import { sourceGuard } from './source-allow.js';
 import Err from '@openaddresses/batch-error';
 
 export const LOCAL_HLS_ORIGIN = 'http://localhost:8888';
 
 const LOCAL_HLS_PREFIX = `${LOCAL_HLS_ORIGIN}/`;
-
-const guard = guardedAgent();
 
 export function isLocalUpstream(url: string | URL): boolean {
     const href = typeof url === 'string' ? url : url.href;
@@ -17,11 +16,12 @@ export function isLocalUpstream(url: string | URL): boolean {
 /**
  * Fetch an HLS resource. The local MediaMTX HLS output is fetched directly,
  * anything else connects through a guard that refuses internal addresses
+ * that are not approved
  */
 export async function upstreamFetch(
     url: string | URL,
     init: RequestInit = {},
-    dispatcher: Dispatcher = guard
+    dispatcher: Dispatcher = sourceGuard()
 ): Promise<Response> {
     if (isLocalUpstream(url)) return await fetch(url, init) as unknown as Response;
 

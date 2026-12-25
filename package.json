@@ -6,8 +6,9 @@
     "description": "Infrastructure to support Live Video streams in CloudTAK",
     "scripts": {
         "build": "tsc",
-        "lint": "eslint index.ts lib/*.ts routes/*.ts cloudformation/",
-        "test": "tsx --test test/*.test.ts"
+        "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+        "test": "tsx --test test/*.test.ts",
+        "pretest": "npm run lint"
     },
     "engines": {
         "node": ">= 22"
@@ -41,13 +42,11 @@
     },
     "devDependencies": {
         "@types/cors": "^2.8.19",
-        "@types/json-diff": "^1.0.3",
         "@types/jsonwebtoken": "^9.0.9",
         "@types/node": "^26.0.0",
-        "eslint": "^10.0.0",
-        "eslint-plugin-n": "^18.0.0",
+        "oxlint": "^1.99.0",
+        "oxlint-tsgolint": "^7.1.2000",
         "tsx": "^4.19.2",
-        "typescript": "^6.0.0",
-        "typescript-eslint": "^8.12.2"
+        "typescript": "^7.1.2"
     }
 }

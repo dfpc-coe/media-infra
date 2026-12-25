@@ -29,6 +29,11 @@ RUN apk add --no-cache file git
 
 WORKDIR /build
 RUN git clone --depth 1 --branch "${MEDIAMTX_BRANCH}" "${MEDIAMTX_REPO}" .
+
+# Refuse static source connections to internal addresses
+COPY mediamtx/sourceguard internal/sourceguard
+COPY mediamtx/sources.patch /tmp/sources.patch
+RUN git apply /tmp/sources.patch && go test ./internal/sourceguard/
 RUN set -eux; \
 	echo "v0.0.0-custom" > internal/core/VERSION; \
 	go generate ./...; \

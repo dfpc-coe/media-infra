@@ -27,7 +27,7 @@ export function portOpen(port: number, host = '127.0.0.1'): Promise<boolean> {
         socket.setTimeout(1000);
         socket.once('connect', () => { socket.destroy(); resolve(true); });
         socket.once('timeout', () => { socket.destroy(); resolve(false); });
-        socket.once('error', () => resolve(false));
+        socket.once('error', () => { resolve(false); });
     });
 }
 
@@ -66,10 +66,10 @@ export class EIP {
 
         while (!await portOpen(MEDIAMTX_API_PORT)) {
             console.log(`ok - waiting for MediaMTX on :${MEDIAMTX_API_PORT} before claiming EIP`);
-            await new Promise((resolve) => setTimeout(resolve, 5000));
+            await new Promise<void>((resolve) => { setTimeout(resolve, 5000); });
         }
 
-        const tick = async () => {
+        const tick = async (): Promise<void> => {
             try {
                 await eip.reconcile();
             } catch (err) {
@@ -78,7 +78,7 @@ export class EIP {
         };
 
         await tick();
-        setInterval(tick, interval);
+        setInterval(() => { void tick(); }, interval);
 
         return eip;
     }

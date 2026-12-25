@@ -69,7 +69,7 @@ export default async function router(schema: Schema, config: Config) {
             const lease = await getCloudTAKPath(config, req.params.path);
 
             if (lease.proxy && isHLSPath(lease.proxy)) {
-                return res.json({
+                res.json({
                     name: req.params.path,
                     confName: req.params.path,
                     source: {
@@ -139,7 +139,7 @@ export default async function router(schema: Schema, config: Config) {
             });
 
             if (isHLSPath(req.body.source)) {
-                return res.json({
+                res.json({
                     name: req.body.name,
                     source: req.body.source,
                     sourceOnDemand: true,
@@ -190,7 +190,7 @@ export default async function router(schema: Schema, config: Config) {
             });
 
             if (isHLSPath(req.body.source)) {
-                return res.json({
+                res.json({
                     name: req.body.name,
                     source: req.body.source,
                     sourceOnDemand: true,

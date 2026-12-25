@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import type { JwtPayload } from 'jsonwebtoken';
 import NodeCache from 'node-cache';
 import { fetch } from 'undici';
 import type { Static } from '@sinclair/typebox';
@@ -41,7 +40,7 @@ export function getMediaMTXAuthCacheTTL(
     }
 
     try {
-        const decoded = jwt.verify(auth.password, config.SigningSecret) as JwtPayload | string;
+        const decoded = jwt.verify(auth.password, config.SigningSecret);
 
         if (typeof decoded === 'string' || typeof decoded.exp !== 'number') {
             return ttl;

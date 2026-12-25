@@ -10,7 +10,7 @@ import express from 'express';
 import Schema from '@openaddresses/batch-schema';
 import { StandardResponse } from './lib/types.js';
 
-const pkg = JSON.parse(String(fs.readFileSync(new URL('./package.json', import.meta.url))));
+const pkg = JSON.parse(String(fs.readFileSync(new URL('./package.json', import.meta.url)))) as { version: string };
 const SERVER_KEY_PATH = '/server.key';
 const SERVER_CERT_PATH = '/server.crt';
 const INTERNAL_AUTH_PORT = 9995;
@@ -27,7 +27,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await server(config);
 
     if (process.env.EIP_ALLOCATION_ID) {
-        EIP.start(process.env.EIP_ALLOCATION_ID).catch((err) => {
+        // oxlint-disable-next-line unicorn/prefer-top-level-await
+        EIP.start(process.env.EIP_ALLOCATION_ID).catch((err: unknown) => {
             console.error('warn - EIP association unavailable:', err);
         });
     }
@@ -41,7 +42,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await schedule(config);
 }
 
-export default async function server(config: Config): Promise<void> {
+export default async function server(opts: Config): Promise<void> {
     const app = express();
 
     app.disable('x-powered-by');
@@ -89,9 +90,9 @@ export default async function server(config: Config): Promise<void> {
 
     await schema.load(
         new URL('./routes/', import.meta.url),
-        config,
+        opts,
         {
-            silent: config.silent
+            silent: opts.silent
         }
     );
 
@@ -100,18 +101,19 @@ export default async function server(config: Config): Promise<void> {
         cert: fs.readFileSync(SERVER_CERT_PATH)
     } : undefined;
     const protocol = tls ? 'https' : 'http';
-    const nodeServer = tls ? https.createServer(tls, app) : http.createServer(app);
-    const authServer = http.createServer(app);
+    const handler: http.RequestListener = (req, res) => { app(req, res); };
+    const nodeServer = tls ? https.createServer(tls, handler) : http.createServer(handler);
+    const authServer = http.createServer(handler);
 
     return new Promise((resolve) => {
         authServer.listen(INTERNAL_AUTH_PORT, '127.0.0.1', () => {
             nodeServer.listen(9997, () => {
-                if (!config.silent) {
+                if (!opts.silent) {
                     console.log(`ok - ${protocol}://localhost:9997`);
                     console.log(`ok - http://127.0.0.1:${INTERNAL_AUTH_PORT}`);
                 }
 
-                return resolve();
+                resolve();
             });
         });
     });

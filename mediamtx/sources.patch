@@ -1,0 +1,86 @@
+diff --git a/internal/packetdumper/dial_context.go b/internal/packetdumper/dial_context.go
+index befc7c5..00c3464 100644
+--- a/internal/packetdumper/dial_context.go
++++ b/internal/packetdumper/dial_context.go
+@@ -3,6 +3,8 @@ package packetdumper
+ import (
+ 	"context"
+ 	"net"
++
++	"github.com/bluenviron/mediamtx/internal/sourceguard"
+ )
+ 
+ // DialContext is a wrapper around net.Dialer.DialContext that dumps packets to disk.
+@@ -12,7 +14,7 @@ type DialContext struct {
+ 
+ // Do mimics net.Dialer.DialContext.
+ func (d *DialContext) Do(ctx context.Context, network, address string) (net.Conn, error) {
+-	netConn, err := (&net.Dialer{}).DialContext(ctx, network, address)
++	netConn, err := sourceguard.DialContext(ctx, network, address)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/internal/staticsources/rtmp/source.go b/internal/staticsources/rtmp/source.go
+index feca447..65ca3bb 100644
+--- a/internal/staticsources/rtmp/source.go
++++ b/internal/staticsources/rtmp/source.go
+@@ -18,6 +18,7 @@ import (
+ 	"github.com/bluenviron/mediamtx/internal/packetdumper"
+ 	"github.com/bluenviron/mediamtx/internal/protocols/rtmp"
+ 	ptls "github.com/bluenviron/mediamtx/internal/protocols/tls"
++	"github.com/bluenviron/mediamtx/internal/sourceguard"
+ 	"github.com/bluenviron/mediamtx/internal/stream"
+ )
+ 
+@@ -99,6 +100,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+ 			TLSConfig:   tlsConfig,
+ 		}).Do
+ 	} else {
++		conn.DialContext = sourceguard.DialContext
+ 		conn.TLSConfig = tlsConfig
+ 	}
+ 
+diff --git a/internal/staticsources/rtsp/source.go b/internal/staticsources/rtsp/source.go
+index 5a803c9..0c76c66 100644
+--- a/internal/staticsources/rtsp/source.go
++++ b/internal/staticsources/rtsp/source.go
+@@ -23,6 +23,7 @@ import (
+ 	"github.com/bluenviron/mediamtx/internal/packetdumper"
+ 	"github.com/bluenviron/mediamtx/internal/protocols/rtsp"
+ 	ptls "github.com/bluenviron/mediamtx/internal/protocols/tls"
++	"github.com/bluenviron/mediamtx/internal/sourceguard"
+ 	"github.com/bluenviron/mediamtx/internal/stream"
+ )
+ 
+@@ -250,6 +251,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+ 			TLSConfig:   tlsConfig,
+ 		}).Do
+ 	} else {
++		c.DialContext = sourceguard.DialContext
+ 		c.TLSConfig = tlsConfig
+ 	}
+ 
+diff --git a/internal/staticsources/srt/source.go b/internal/staticsources/srt/source.go
+index 307d264..b3b1130 100644
+--- a/internal/staticsources/srt/source.go
++++ b/internal/staticsources/srt/source.go
+@@ -14,6 +14,7 @@ import (
+ 	"github.com/bluenviron/mediamtx/internal/errordumper"
+ 	"github.com/bluenviron/mediamtx/internal/logger"
+ 	"github.com/bluenviron/mediamtx/internal/protocols/mpegts"
++	"github.com/bluenviron/mediamtx/internal/sourceguard"
+ 	"github.com/bluenviron/mediamtx/internal/stream"
+ )
+ 
+@@ -124,6 +125,11 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+ 		return err
+ 	}
+ 
++	address, err = sourceguard.Resolve(params.Context, address)
++	if err != nil {
++		return err
++	}
++
+ 	sconn, err := srt.DialWithContext(params.Context, "srt", address, conf)
+ 	if err != nil {
+ 		return err
