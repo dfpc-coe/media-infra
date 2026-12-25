@@ -11,6 +11,7 @@ import { Manifest } from '../lib/manifest.js';
 import Err from '@openaddresses/batch-error';
 import { isHLSPath } from '../lib/payload.js';
 import { upstreamFetch, isLocalUpstream, LOCAL_HLS_ORIGIN } from '../lib/upstream.js';
+import { assertLeaseReadable } from '../lib/lease-auth.js';
 
 const REQUEST_HEADER_ALLOWLIST = ['authorization', 'user-agent', 'accept', 'accept-language', 'accept-encoding', 'range', 'if-range', 'if-none-match', 'if-modified-since'];
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
@@ -52,10 +53,16 @@ type AbortAwareEmitter = {
     off(event: 'aborted' | 'close', listener: () => void): void;
 };
 
-export function getProxyRequestHeaders(headers: Record<string, string | string[] | undefined>): Record<string, string> {
+export function getProxyRequestHeaders(
+    headers: Record<string, string | string[] | undefined>,
+    url: string | URL
+): Record<string, string> {
     const forwardedHeaders: Record<string, string> = {};
+    const local = isLocalUpstream(url);
 
     for (const header of REQUEST_HEADER_ALLOWLIST) {
+        if (header === 'authorization' && !local) continue;
+
         const value = headers[header];
         if (typeof value === 'string') {
             forwardedHeaders[header] = value;
@@ -187,7 +194,7 @@ export default async function router(schema: Schema, config: Config) {
                     return res.status(404).json({ error: 'Resource not found or expired' });
                 }
 
-                const headers = getProxyRequestHeaders(req.headers);
+                const headers = getProxyRequestHeaders(req.headers, realUrl);
                 const method = getUpstreamRequestMethod(req.method);
 
                 const resPlaylist = await upstreamFetch(realUrl, {
@@ -215,9 +222,11 @@ export default async function router(schema: Schema, config: Config) {
                 res.send(newM3U8);
             } else {
                 const cloudtakPath = await getCloudTAKPath(config, req.params.stream);
+                assertLeaseReadable(cloudtakPath, req.headers.authorization);
+
                 const url = getPlaylistUpstreamUrl(req.params.stream, cloudtakPath.proxy);
 
-                const headers = getProxyRequestHeaders(req.headers);
+                const headers = getProxyRequestHeaders(req.headers, url);
                 const method = getUpstreamRequestMethod(req.method);
 
                 const resPlaylist = await upstreamFetch(url, {
@@ -276,7 +285,7 @@ export default async function router(schema: Schema, config: Config) {
             }
 
             // Convert to fetch
-            const headers = getProxyRequestHeaders(req.headers);
+            const headers = getProxyRequestHeaders(req.headers, realUrl);
             const method = getUpstreamRequestMethod(req.method);
 
             const segmentResp = await upstreamFetch(realUrl, { method, headers, signal });

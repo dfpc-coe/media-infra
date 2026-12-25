@@ -12,6 +12,12 @@
 
 ### Pending Release
 
+### v9.18.0 - 2026-12-24
+
+- :bug: A Video Lease with an outside HLS source was served without checking the read username & password of a secure Lease or its expiration - anyone knowing the path of the Lease could watch it without the password, and after it expired. The playlist route now refuses an expired Lease and requires the read login when the Lease has one - Credit @beartester34 - BTY-2026-12-23-Secure-Lease-Outside-Source-No-Password
+- :bug: The `Authorization` header of a viewer is no longer forwarded to an outside HLS source
+- :white_check_mark: Add tests for the Lease read checks
+
 ### v9.17.0 - 2026-12-24
 
 - :bug: The HLS proxy refuses playlist, segment and redirect addresses on internal networks, and no longer lets a remote playlist name the local MediaMTX output (BTY-2026-06-06-Media-Server-HLS-Segment-SSRF)

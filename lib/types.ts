@@ -13,6 +13,9 @@ export const CloudTAKRemotePath = Type.Object({
     path: Type.String(),
     recording: Type.Boolean(),
     proxy: Type.Union([Type.String(), Type.Null()]),
+    expiration: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+    read_user: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+    read_pass: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 })
 
 export const CloudTAKRemotePaths = Type.Object({

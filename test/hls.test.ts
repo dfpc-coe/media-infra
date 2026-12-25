@@ -25,7 +25,7 @@ test('getProxyRequestHeaders', async (t) => {
             'if-none-match': 'W/"playlist-etag"',
             'if-modified-since': 'Fri, 14 Mar 2026 12:00:00 GMT',
             cookie: 'ignored=true'
-        });
+        }, 'http://localhost:8888/stream/index.m3u8');
 
         assert.deepEqual(headers, {
             authorization: 'Bearer token',
@@ -36,10 +36,21 @@ test('getProxyRequestHeaders', async (t) => {
         });
     });
 
+    await t.test('does not forward authorization to an outside source', () => {
+        const headers = getProxyRequestHeaders({
+            authorization: 'Basic cmVhZDpwYXNz',
+            range: 'bytes=0-1023'
+        }, 'https://camera.example.com/live/index.m3u8');
+
+        assert.deepEqual(headers, {
+            range: 'bytes=0-1023'
+        });
+    });
+
     await t.test('normalizes repeated request headers', () => {
         const headers = getProxyRequestHeaders({
             accept: ['video/mp4', 'application/octet-stream']
-        });
+        }, 'http://localhost:8888/stream/index.m3u8');
 
         assert.deepEqual(headers, {
             accept: 'video/mp4, application/octet-stream'
