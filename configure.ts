@@ -13,6 +13,8 @@ const AUTH_ADDRESS = 'http://127.0.0.1:9995/auth';
 // Default CoTURN listening port (coturn-infra coturn.conf listening-port)
 const COTURN_PORT = 3478;
 
+const HOST = /^[A-Za-z0-9]([A-Za-z0-9.:-]*[A-Za-z0-9])?$/;
+
 const yaml = generateConfig(
     resolveWebRTCAdditionalHosts(),
     configureACMCertificate(),
@@ -49,7 +51,7 @@ function resolveWebRTCAdditionalHosts(): string[] {
     const hosts: string[] = [];
 
     if (process.env.MTX_WEBRTCADDITIONALHOSTS) {
-        hosts.push(...process.env.MTX_WEBRTCADDITIONALHOSTS.split(',').filter(Boolean));
+        hosts.push(...process.env.MTX_WEBRTCADDITIONALHOSTS.split(',').map((h) => h.trim()).filter((h) => HOST.test(h)));
     }
 
     if (process.env.CLOUDTAK_Config_media_url) {
@@ -111,6 +113,11 @@ async function resolveCoturnConfig(): Promise<{ host: string; secret: string } |
         const secret = (body['coturn::secret'] || '').trim();
 
         if (!host || !secret) return null;
+
+        if (!HOST.test(host)) {
+            console.error('warn - Ignoring CoTURN config: coturn::url is not a hostname');
+            return null;
+        }
 
         return { host, secret };
     } catch (err) {

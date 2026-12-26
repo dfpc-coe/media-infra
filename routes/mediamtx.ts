@@ -6,9 +6,14 @@ import Schema from '@openaddresses/batch-schema';
 import { isHLSPath } from '../lib/payload.js'
 import { getCloudTAKPath } from '../lib/persist.js';
 import proxy from '../lib/proxy.js';
+import { segment } from '../lib/segment.js';
 import Err from '@openaddresses/batch-error';
 import { authenticateMediaMTXRequest, MEDIA_MTX_AUTH_CACHE_TTL_SECONDS } from '../lib/mediamtx-auth.js';
 import { MediaMTXAuthRequest, StandardResponse } from '../lib/types.js';
+
+export function isLoopback(address: string | undefined): boolean {
+    return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
 
 export default async function router(schema: Schema, config: Config) {
     const authCache = new NodeCache({
@@ -25,6 +30,10 @@ export default async function router(schema: Schema, config: Config) {
         res: StandardResponse
     }, async (req, res) => {
         try {
+            if (!isLoopback(req.socket.remoteAddress)) {
+                throw new Err(404, null, 'Not Found');
+            }
+
             const result = await authenticateMediaMTXRequest(config, authCache, req.body);
             res.status(result.status).json(result.body);
         } catch (err) {
@@ -85,7 +94,7 @@ export default async function router(schema: Schema, config: Config) {
                 })
             } else {
                 await proxy({
-                    url: `http://localhost:4000/v3/paths/get/${req.params.path}`,
+                    url: `http://localhost:4000/v3/paths/get/${segment(req.params.path)}`,
                     headers: {
                         'Authorization': `Basic ${btoa(`management:${managementToken(config.SigningSecret)}`)}`,
                     },
@@ -110,7 +119,7 @@ export default async function router(schema: Schema, config: Config) {
             });
 
             await proxy({
-                url: `http://localhost:4000/v3/paths/delete/${req.params.path}`,
+                url: `http://localhost:4000/v3/paths/delete/${segment(req.params.path)}`,
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Basic ${btoa(`management:${managementToken(config.SigningSecret)}`)}`,
@@ -147,7 +156,7 @@ export default async function router(schema: Schema, config: Config) {
                 })
             } else {
                 await proxy({
-                    url: `http://localhost:4000/v3/config/paths/add/${req.body.name}`,
+                    url: `http://localhost:4000/v3/config/paths/add/${segment(req.body.name)}`,
                     method: 'POST',
                     headers: {
                         'Authorization': `Basic ${btoa(`management:${managementToken(config.SigningSecret)}`)}`,
@@ -198,7 +207,7 @@ export default async function router(schema: Schema, config: Config) {
                 })
             } else {
                 await proxy({
-                    url: `http://localhost:4000/v3/config/paths/patch/${req.params.path}`,
+                    url: `http://localhost:4000/v3/config/paths/patch/${segment(req.params.path)}`,
                     method: 'PATCH',
                     headers: {
                         'Authorization': `Basic ${btoa(`management:${managementToken(config.SigningSecret)}`)}`,
@@ -258,7 +267,7 @@ export default async function router(schema: Schema, config: Config) {
             });
 
             await proxy({
-                url: `http://localhost:4000/v3/recordings/get/${req.params.path}`,
+                url: `http://localhost:4000/v3/recordings/get/${segment(req.params.path)}`,
                 headers: {
                     'Authorization': `Basic ${btoa(`management:${managementToken(config.SigningSecret)}`)}`,
                 },

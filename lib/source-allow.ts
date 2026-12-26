@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
-import jwt from 'jsonwebtoken';
 import { fetch } from 'undici';
 import type { Agent } from 'undici';
 import { guardedAgent } from '@tak-ps/node-safeurl';
 import type { Config } from './config.js';
+import { leaseToken } from './auth.js';
 
 export const SOURCE_ALLOW_FILE = process.env.SOURCE_ALLOW_FILE || '/tmp/source-allow';
 
@@ -68,7 +68,7 @@ export async function fetchSourceAllow(config: Config): Promise<string[]> {
     const res = await fetch(url, {
         method: 'GET',
         headers: {
-            Authorization: `Bearer etl.${jwt.sign({ access: 'lease', id: 'any', internal: true }, config.SigningSecret)}`
+            Authorization: `Bearer etl.${leaseToken(config.SigningSecret)}`
         }
     });
 

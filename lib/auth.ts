@@ -31,6 +31,20 @@ export function managementToken(token: string): string {
     )
 }
 
+export function leaseToken(token: string): string {
+    return jwt.sign(
+        {
+            access: AuthResourceAccess.LEASE,
+            id: 'any',
+            internal: true
+        },
+        token,
+        {
+            expiresIn: 120
+        }
+    )
+}
+
 function castResourceAccessEnum(str: string): AuthResourceAccess | undefined {
   const value = AuthResourceAccess[str.toUpperCase() as keyof typeof AuthResourceAccess];
   return value;

@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import type { Config } from '../lib/config.js';
-import { verifySignedUrl } from '../lib/signing.js';
+import { verifySignedUrl, isPlaylistType } from '../lib/signing.js';
 import NodeCache from 'node-cache';
 import { getCloudTAKPath } from '../lib/persist.js';
 import { Manifest } from '../lib/manifest.js';
@@ -24,6 +24,20 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
     'transfer-encoding',
     'upgrade',
     'set-cookie'
+]);
+const OUTSIDE_RESPONSE_HEADERS = new Set([
+    'accept-ranges',
+    'age',
+    'cache-control',
+    'content-encoding',
+    'content-length',
+    'content-range',
+    'content-type',
+    'date',
+    'etag',
+    'expires',
+    'last-modified',
+    'vary'
 ]);
 
 const cache = new NodeCache({ stdTTL: 600, useClones: false });
@@ -74,11 +88,16 @@ export function getProxyRequestHeaders(
     return forwardedHeaders;
 }
 
-export function getProxyResponseHeaders(headers: Headers): Array<[string, string]> {
+/**
+ * Headers of the local MediaMTX output are passed on, an outside source may only set the ones a player needs
+ */
+export function getProxyResponseHeaders(headers: Headers, url?: string | URL): Array<[string, string]> {
     const forwardedHeaders: Array<[string, string]> = [];
+    const local = url !== undefined && isLocalUpstream(url);
 
     for (const [header, value] of headers.entries()) {
         if (HOP_BY_HOP_RESPONSE_HEADERS.has(header.toLowerCase())) continue;
+        if (!local && !OUTSIDE_RESPONSE_HEADERS.has(header.toLowerCase())) continue;
         forwardedHeaders.push([header, value]);
     }
 
@@ -267,7 +286,10 @@ export default async function router(schema: Schema, config: Config) {
                 return;
             }
 
-            // Convert to fetch
+            if (isPlaylistType(decoded.type)) {
+                assertLeaseUnchanged(config.SigningSecret, await getCloudTAKPath(config, req.params.stream), decoded.auth);
+            }
+
             const headers = getProxyRequestHeaders(req.headers, realUrl);
             const method = getUpstreamRequestMethod(req.method);
 
@@ -275,9 +297,12 @@ export default async function router(schema: Schema, config: Config) {
 
             res.status(segmentResp.status);
 
-            for (const [header, value] of getProxyResponseHeaders(segmentResp.headers)) {
+            for (const [header, value] of getProxyResponseHeaders(segmentResp.headers, realUrl)) {
                 res.setHeader(header, value);
             }
+
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
 
             if (!segmentResp.headers.has('content-type')) {
                 res.setHeader('Content-Type', 'application/octet-stream');

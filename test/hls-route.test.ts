@@ -29,6 +29,14 @@ test('HLS playlist route', async (t) => {
     let master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvariant.m3u8';
 
     const source = await listen((req, res) => {
+        if (req.url === '/seg0.ts') {
+            res.setHeader('Content-Type', 'text/html');
+            res.setHeader('Service-Worker-Allowed', '/');
+            res.setHeader('Strict-Transport-Security', 'max-age=0');
+            res.end('<script>alert(1)</script>');
+            return;
+        }
+
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
         res.end(req.url === '/master.m3u8' ? master : '#EXTM3U\n#EXTINF:2.0,\nseg0.ts');
     });
@@ -149,6 +157,27 @@ test('HLS playlist route', async (t) => {
         const url = await variant();
         lease = null;
         assert.equal((await fetch(url)).status, 404);
+    });
+
+    await t.test('a signed variant playlist is refused on the segment route once the Lease expires', async () => {
+        reset();
+        const url = (await variant()).replace('/segment.m3u8?', '/segment.mp4?');
+        assert.equal((await fetch(url)).status, 200);
+        reset({ expiration: '2020-01-01T00:00:00Z' });
+        assert.equal((await fetch(url)).status, 403);
+    });
+
+    await t.test('an outside source cannot serve an active document from the Media Server', async () => {
+        reset();
+        const line = (await (await fetch(await variant())).text()).split('\n').find(l => l.startsWith('/stream/'));
+        assert.ok(line !== undefined, 'variant playlist should name a signed segment');
+
+        const res = await fetch(`${media.origin}${line}`);
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get('content-security-policy'), "sandbox; default-src 'none'");
+        assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+        assert.equal(res.headers.get('service-worker-allowed'), null);
+        assert.equal(res.headers.get('strict-transport-security'), null);
     });
 
     await t.test('an oversized playlist is refused', async () => {

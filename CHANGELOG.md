@@ -12,6 +12,16 @@
 
 ### Pending Release
 
+### v9.21.0 - 2026-12-25
+
+- :bug: A media segment of an outside HLS source was returned with every header the source sent, including its `Content-Type` - a user could point a Video Lease at a page of their own and have it served, as an active document, from the address of the Media Server. Only the headers a player needs are now passed on from an outside source, and every segment is sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`
+- :bug: A signed variant playlist URL was accepted on the segment route, which does not check the Lease - the playlist could still be read after the Lease expired, was deleted or had its read login changed. The segment route now makes the same Lease check for a playlist
+- :bug: The management routes placed the path name in the address of the MediaMTX control API as written - a management token could reach other control API routes with an encoded `../`. A path name that is not a single path segment is now refused, in the management routes and in the path sync
+- :bug: `POST /auth`, which MediaMTX calls on the loopback interface, was also answered on the public port. It is now only answered for a loopback caller
+- :rocket: The internal Lease token sent to CloudTAK now expires after 2 minutes
+- :rocket: `coturn::url` and `MTX_WEBRTCADDITIONALHOSTS` are only written to the MediaMTX config when they are hostnames or addresses
+- :white_check_mark: Add tests for the path name check, the segment headers and the segment route Lease check
+
 ### v9.20.0 - 2026-12-25
 
 - :bug: The HLS playlist route read a playlist from an outside source with no limit on its size or the time taken, and signed & cached every entry - a logged in user could point a Video Lease at a very large playlist of their own and exhaust the memory & CPU of the Media Server. A playlist is now limited to 1 MB, 5,000 entries and 10 seconds, and a single Lease to 20,000 cached entries - Credit @ferinode - BTY-2026-12-25-Media-Server-Oversized-Playlist
