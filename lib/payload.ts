@@ -3,7 +3,7 @@ import { CloudTAKRemotePath, Path } from './types.js';
 
 export function isHLSPath(source: string | null | undefined): boolean {
     if (!source) return false;
-    return source.startsWith('http');
+    return /^https?:/i.test(source);
 }
 
 export function createPayload(path: Static<typeof CloudTAKRemotePath>): Static<typeof Path> {

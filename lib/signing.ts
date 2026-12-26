@@ -24,7 +24,8 @@ export function generateSignedUrl(
     secret: string,
     path: string,
     hash: string,
-    type: string
+    type: string,
+    auth: string = ''
 ): { url: string; expires: number } {
     const expires = PLAYLIST_EXTENSIONS.has(type.toLowerCase())
         ? PLAYLIST_TOKEN_TTL_SECONDS
@@ -33,7 +34,8 @@ export function generateSignedUrl(
     const token = jwt.sign({
         path,
         hash,
-        type
+        type,
+        auth
     }, secret, { expiresIn: expires });
 
     return {
@@ -46,9 +48,9 @@ export function verifySignedUrl(
     secret: string,
     path: string,
     token: string
-): { path: string; hash: string; type: string } | false {
+): { path: string; hash: string; type: string; auth?: string } | false {
     try {
-        const decoded = jwt.verify(token, secret) as { path: string; hash: string; type: string };
+        const decoded = jwt.verify(token, secret) as { path: string; hash: string; type: string; auth?: string };
         if (decoded.path !== path) return false;
         return decoded;
     } catch (err) {

@@ -12,6 +12,14 @@
 
 ### Pending Release
 
+### v9.20.0 - 2026-12-25
+
+- :bug: The HLS playlist route read a playlist from an outside source with no limit on its size or the time taken, and signed & cached every entry - a logged in user could point a Video Lease at a very large playlist of their own and exhaust the memory & CPU of the Media Server. A playlist is now limited to 1 MB, 5,000 entries and 10 seconds, and a single Lease to 20,000 cached entries - Credit @ferinode - BTY-2026-12-25-Media-Server-Oversized-Playlist
+- :bug: A signed variant playlist URL of an outside HLS source was honoured for 12 hours without checking the Lease again - a viewer could keep watching after the Lease expired, was deleted or had its read login changed. The Lease is now checked each time a signed playlist URL is used, and the URL is bound to the read login the Lease had when it was issued - Credit @ferinode - BTY-2026-12-25-Variant-Playlist-Link-Outlives-Lease
+- :bug: A Lease source with an uppercase scheme (`HTTP://`) was not recognised as an HLS source and was passed to MediaMTX, which refused it and stopped that round of the path sync. The scheme is now matched in either case, and a path that MediaMTX refuses no longer stops the remaining paths from being synced - BTY-2026-12-25-Uppercase-Source-Scheme-Skips-HLS-Guard
+- :bug: The HLS playlist route placed the stream name in the address of its Lease lookup as written - an unauthenticated request with an encoded `../` in the stream name had the Media Server ask CloudTAK for a different route with its internal Lease token, and then fetch the `proxy` address named in the reply. A stream name that is not a single path segment is now refused before any request is made, and a reply that is not the Lease with that stream name is refused - Credit sarungt656@gmail.com - BTY-2026-12-25-Media-Server-Stream-Name-Path-Traversal
+- :white_check_mark: Add tests for the playlist limits and the HLS playlist route
+
 ### v9.19.0 - 2026-12-25
 
 - :bug: A Video Lease source (RTSP, RTMP or SRT) could answer with a redirect to an internal address, which MediaMTX followed without a check - a user could watch a stream on the internal network through a public address of their own. The MediaMTX build now refuses to connect a source to an internal address, at the moment of connecting and after a redirect - Credit @beartester34 - BTY-2026-12-23-Media-Server-Camera-Redirect-SSRF

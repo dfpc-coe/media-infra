@@ -5,10 +5,13 @@ import { createPayload, isHLSPath } from '../lib/payload.js';
 test('isHLSPath', async (t) => {
     await t.test('true for an http(s) source', () => {
         assert.equal(isHLSPath('https://example.org/stream.m3u8'), true);
+        assert.equal(isHLSPath('HTTP://example.org/stream.m3u8'), true);
+        assert.equal(isHLSPath('Https://example.org/stream.m3u8'), true);
     });
 
     await t.test('false for a non-http source', () => {
         assert.equal(isHLSPath('rtsp://example.org/stream'), false);
+        assert.equal(isHLSPath('RTSP://example.org/stream'), false);
     });
 
     await t.test('false for a missing source', () => {

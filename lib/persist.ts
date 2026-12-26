@@ -1,10 +1,12 @@
 import jwt from 'jsonwebtoken';
+import Err from '@openaddresses/batch-error';
 import type { Config } from './config.js';
 import { managementToken } from './auth.js';
 import { fetch } from 'undici';
 import { CloudTAKRemotePath, CloudTAKRemotePaths, Path } from './types.js';
 import { createPayload, isHLSPath } from './payload.js';
 import type { Static } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
 import { schedule as cronSchedule } from 'node-cron';
 import { syncSourceAllow } from './source-allow.js';
 
@@ -44,13 +46,17 @@ export async function syncPaths(config: Config): Promise<void> {
 
         const payload = createPayload(path);
 
-        if (!exists) {
-            await createMediaMTXPath(config, payload);
-        } else if (
-            exists.record !== payload.record
-            || exists.runOnInit !== payload.runOnInit
-        ) {
-            await updateMediaMTXPath(config, payload);
+        try {
+            if (!exists) {
+                await createMediaMTXPath(config, payload);
+            } else if (
+                exists.record !== payload.record
+                || exists.runOnInit !== payload.runOnInit
+            ) {
+                await updateMediaMTXPath(config, payload);
+            }
+        } catch (err) {
+            console.error(`Failed to sync path ${path.path}:`, err);
         }
     }
 
@@ -148,7 +154,11 @@ export async function listMediaMTXPathsMap(config: Config): Promise<Map<string, 
 }
 
 export async function getCloudTAKPath(config: Config, path: string): Promise<Static<typeof CloudTAKRemotePath>> {
-    const url = new URL(process.env.API_URL + `/api/video/lease/${path}`);
+    if (!path || path === '.' || path === '..' || /[/\\?#%]/.test(path)) {
+        throw new Err(404, null, 'Lease not found');
+    }
+
+    const url = new URL(process.env.API_URL + `/api/video/lease/${encodeURIComponent(path)}`);
 
     const res = await fetch(url, {
         method: 'GET',
@@ -157,12 +167,21 @@ export async function getCloudTAKPath(config: Config, path: string): Promise<Sta
         }
     });
 
-    if (!res.ok) {
+    if (res.status === 400 || res.status === 404) {
+        throw new Err(404, null, 'Lease not found');
+    } else if (!res.ok) {
         console.error(`Failed CloudTAK API Call: ${url.toString()}`);
         throw new Error(await res.text());
     }
 
-    return await res.json() as Static<typeof CloudTAKRemotePath>;
+    const lease = await res.json();
+
+    if (!Value.Check(CloudTAKRemotePath, lease) || lease.path !== path) {
+        console.error(`Unexpected CloudTAK Lease reply: ${url.toString()}`);
+        throw new Err(404, null, 'Lease not found');
+    }
+
+    return lease;
 }
 
 export async function listCloudTAKPaths(config: Config): Promise<Map<string, Static<typeof CloudTAKRemotePath>>> {

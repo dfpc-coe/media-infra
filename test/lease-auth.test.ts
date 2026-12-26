@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertLeaseReadable, parseBasicAuth } from '../lib/lease-auth.js';
+import { assertLeaseReadable, assertLeaseUnchanged, leaseReadKey, parseBasicAuth } from '../lib/lease-auth.js';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 
@@ -74,5 +74,35 @@ test('assertLeaseReadable', async (t) => {
     await t.test('secure lease accepts the right login', () => {
         const secure = lease({ read_user: 'read', read_pass: 'secret' });
         assert.equal(status(() => { assertLeaseReadable(secure, basic('read', 'secret'), NOW); }), undefined);
+    });
+});
+
+test('assertLeaseUnchanged', async (t) => {
+    const secret = 'secret';
+
+    await t.test('accepts the Lease a signed URL was issued for', () => {
+        const open = lease();
+        assert.equal(status(() => { assertLeaseUnchanged(secret, open, leaseReadKey(secret, open), NOW); }), undefined);
+
+        const secure = lease({ read_user: 'read', read_pass: 'pass' });
+        assert.equal(status(() => { assertLeaseUnchanged(secret, secure, leaseReadKey(secret, secure), NOW); }), undefined);
+    });
+
+    await t.test('refuses an expired Lease', () => {
+        const expired = lease({ expiration: '2026-12-24T11:00:00Z' });
+        assert.equal(status(() => { assertLeaseUnchanged(secret, expired, leaseReadKey(secret, expired), NOW); }), 403);
+    });
+
+    await t.test('refuses once the read login is changed, added or removed', () => {
+        const issued = leaseReadKey(secret, lease({ read_user: 'read', read_pass: 'pass' }));
+
+        assert.equal(status(() => { assertLeaseUnchanged(secret, lease({ read_user: 'read', read_pass: 'rotated' }), issued, NOW); }), 403);
+        assert.equal(status(() => { assertLeaseUnchanged(secret, lease(), issued, NOW); }), 403);
+        assert.equal(status(() => { assertLeaseUnchanged(secret, lease({ read_user: 'read', read_pass: 'pass' }), leaseReadKey(secret, lease()), NOW); }), 403);
+    });
+
+    await t.test('refuses a signed URL issued without a Lease', () => {
+        assert.equal(status(() => { assertLeaseUnchanged(secret, lease(), undefined, NOW); }), 403);
+        assert.equal(status(() => { assertLeaseUnchanged(secret, lease(), '', NOW); }), 403);
     });
 });

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Static } from '@sinclair/typebox';
 import Err from '@openaddresses/batch-error';
 import type { CloudTAKRemotePath } from './types.js';
@@ -26,6 +26,40 @@ function safeEqual(a: string, b: string): boolean {
     );
 }
 
+export function assertLeaseActive(
+    lease: Static<typeof CloudTAKRemotePath>,
+    now: number = Date.now()
+): void {
+    if (lease.expiration && new Date(lease.expiration).getTime() <= now) {
+        throw new Err(403, null, 'Lease has expired');
+    }
+}
+
+/**
+ * Identifies the read login a Lease had when a signed URL was issued for it
+ */
+export function leaseReadKey(secret: string, lease: Static<typeof CloudTAKRemotePath>): string {
+    const login = lease.read_user && lease.read_pass ? JSON.stringify([lease.read_user, lease.read_pass]) : '';
+    return createHmac('sha256', secret).update(login).digest('hex').slice(0, 32);
+}
+
+/**
+ * A signed playlist URL is only honoured while the Lease is unexpired and
+ * still has the read login it was issued under
+ */
+export function assertLeaseUnchanged(
+    secret: string,
+    lease: Static<typeof CloudTAKRemotePath>,
+    issued: string | undefined,
+    now: number = Date.now()
+): void {
+    assertLeaseActive(lease, now);
+
+    if (!issued || !safeEqual(issued, leaseReadKey(secret, lease))) {
+        throw new Err(403, null, 'Lease read access has changed');
+    }
+}
+
 /**
  * Apply the read checks MediaMTX applies to the streams it serves
  */
@@ -34,9 +68,7 @@ export function assertLeaseReadable(
     authorization: string | string[] | undefined,
     now: number = Date.now()
 ): void {
-    if (lease.expiration && new Date(lease.expiration).getTime() <= now) {
-        throw new Err(403, null, 'Lease has expired');
-    }
+    assertLeaseActive(lease, now);
 
     if (!lease.read_user || !lease.read_pass) return;
 

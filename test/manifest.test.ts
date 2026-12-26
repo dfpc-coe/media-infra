@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Manifest } from '../lib/manifest.js';
+import { Manifest, MAX_PLAYLIST_RESOURCES, MAX_STREAM_RESOURCES } from '../lib/manifest.js';
 import {
     verifySignedUrl,
     PLAYLIST_TOKEN_TTL_SECONDS,
@@ -137,3 +137,51 @@ segment0.ts
     });
 });
 
+
+function playlist(count: number, prefix = 's'): string {
+    return '#EXTM3U\n' + Array.from({ length: count }, (_, i) => `#EXTINF:2.0,\n${prefix}${i}.ts`).join('\n');
+}
+
+test('Manifest.rewrite limits', async (t) => {
+    const config = { SigningSecret: 'secret' } as Config;
+    const baseUrl = 'https://example.com/live/index.m3u8';
+
+    await t.test('refuses a playlist with too many entries without signing any', () => {
+        const cache = new NodeCache();
+
+        assert.throws(() => {
+            Manifest.rewrite(playlist(MAX_PLAYLIST_RESOURCES + 1), baseUrl, 'stream', config, cache);
+        }, /too many entries/);
+
+        assert.equal(cache.keys().length, 0);
+    });
+
+    await t.test('limits the resources held for one stream and releases them on expiry', () => {
+        const cache = new NodeCache();
+        const rounds = MAX_STREAM_RESOURCES / MAX_PLAYLIST_RESOURCES;
+
+        for (let i = 0; i < rounds; i++) {
+            Manifest.rewrite(playlist(MAX_PLAYLIST_RESOURCES, `r${i}-`), baseUrl, 'stream', config, cache);
+        }
+
+        assert.throws(() => {
+            Manifest.rewrite(playlist(1, 'over'), baseUrl, 'stream', config, cache);
+        }, /too many active resources/);
+
+        Manifest.rewrite(playlist(1, 'r0-'), baseUrl, 'stream', config, cache);
+        Manifest.rewrite(playlist(1, 'other'), baseUrl, 'another', config, cache);
+
+        cache.del(cache.keys().filter(key => key.startsWith('stream-')).slice(0, 10));
+        Manifest.rewrite(playlist(1, 'over'), baseUrl, 'stream', config, cache);
+    });
+
+    await t.test('signs the read login key of the Lease into each URL', () => {
+        const signed = Manifest.rewriteSignedUrl('chunklist.m3u8', baseUrl, 'stream', config, new NodeCache(), 'key');
+        const token = new URL(`http://example.com${signed}`).searchParams.get('token');
+        assert.ok(token);
+
+        const decoded = verifySignedUrl(config.SigningSecret, 'stream', token);
+        assert.notEqual(decoded, false);
+        assert.equal(decoded !== false && decoded.auth, 'key');
+    });
+});

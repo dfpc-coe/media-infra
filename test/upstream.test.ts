@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import NodeCache from 'node-cache';
 import { guardedAgent } from '@tak-ps/node-safeurl';
 import { Manifest } from '../lib/manifest.js';
-import { upstreamFetch, isLocalUpstream } from '../lib/upstream.js';
+import { upstreamFetch, readLimitedText, isLocalUpstream } from '../lib/upstream.js';
 import { getPlaylistUpstreamUrl } from '../routes/hls.js';
 import type { Config } from '../lib/config.js';
 
@@ -120,5 +120,30 @@ test('upstreamFetch', async (t) => {
             internal.close();
             upstream.close();
         }
+    });
+});
+
+function status(err: unknown): number | undefined {
+    return (err as { status?: number }).status;
+}
+
+test('readLimitedText', async (t) => {
+    await t.test('returns a body within the limit', async () => {
+        assert.equal(await readLimitedText(new Response('#EXTM3U'), 16), '#EXTM3U');
+    });
+
+    await t.test('refuses a declared length over the limit', async () => {
+        const res = new Response('#EXTM3U', { headers: { 'content-length': '1024' } });
+        await assert.rejects(readLimitedText(res, 16), err => status(err) === 413);
+    });
+
+    await t.test('refuses a body that grows past the limit', async () => {
+        const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                controller.enqueue(new Uint8Array(8));
+            }
+        });
+
+        await assert.rejects(readLimitedText(new Response(body), 16), err => status(err) === 413);
     });
 });
