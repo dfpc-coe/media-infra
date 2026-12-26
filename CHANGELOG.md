@@ -46,7 +46,7 @@
 
 ### v9.17.0 - 2026-12-24
 
-- :bug: The HLS proxy refuses playlist, segment and redirect addresses on internal networks, and no longer lets a remote playlist name the local MediaMTX output (BTY-2026-06-06-Media-Server-HLS-Segment-SSRF)
+- :bug: The HLS proxy refuses playlist, segment and redirect addresses on internal networks, and no longer lets a remote playlist name the local MediaMTX output (BTY-2026-06-06-Media-Server-HLS-Segment-SSRF) - Credit @tonghuaroot
 - :white_check_mark: Add tests for the HLS proxy address checks
 - :arrow_up: Add `@tak-ps/node-safeurl`
 
