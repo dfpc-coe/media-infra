@@ -21,7 +21,7 @@ index befc7c5..00c3464 100644
  		return nil, err
  	}
 diff --git a/internal/staticsources/rtmp/source.go b/internal/staticsources/rtmp/source.go
-index feca447..65ca3bb 100644
+index aad54bf..94e97d0 100644
 --- a/internal/staticsources/rtmp/source.go
 +++ b/internal/staticsources/rtmp/source.go
 @@ -18,6 +18,7 @@ import (
@@ -32,7 +32,7 @@ index feca447..65ca3bb 100644
  	"github.com/bluenviron/mediamtx/internal/stream"
  )
  
-@@ -99,6 +100,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+@@ -98,6 +99,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
  			TLSConfig:   tlsConfig,
  		}).Do
  	} else {
@@ -41,10 +41,10 @@ index feca447..65ca3bb 100644
  	}
  
 diff --git a/internal/staticsources/rtsp/source.go b/internal/staticsources/rtsp/source.go
-index 5a803c9..0c76c66 100644
+index 2286ba6..1e76c35 100644
 --- a/internal/staticsources/rtsp/source.go
 +++ b/internal/staticsources/rtsp/source.go
-@@ -23,6 +23,7 @@ import (
+@@ -22,6 +22,7 @@ import (
  	"github.com/bluenviron/mediamtx/internal/packetdumper"
  	"github.com/bluenviron/mediamtx/internal/protocols/rtsp"
  	ptls "github.com/bluenviron/mediamtx/internal/protocols/tls"
@@ -52,7 +52,7 @@ index 5a803c9..0c76c66 100644
  	"github.com/bluenviron/mediamtx/internal/stream"
  )
  
-@@ -250,6 +251,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+@@ -236,6 +237,7 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
  			TLSConfig:   tlsConfig,
  		}).Do
  	} else {
@@ -61,26 +61,28 @@ index 5a803c9..0c76c66 100644
  	}
  
 diff --git a/internal/staticsources/srt/source.go b/internal/staticsources/srt/source.go
-index 307d264..b3b1130 100644
+index 0d4432b..29a1466 100644
 --- a/internal/staticsources/srt/source.go
 +++ b/internal/staticsources/srt/source.go
-@@ -14,6 +14,7 @@ import (
- 	"github.com/bluenviron/mediamtx/internal/errordumper"
+@@ -15,6 +15,7 @@ import (
  	"github.com/bluenviron/mediamtx/internal/logger"
  	"github.com/bluenviron/mediamtx/internal/protocols/mpegts"
+ 	psrt "github.com/bluenviron/mediamtx/internal/protocols/srt"
 +	"github.com/bluenviron/mediamtx/internal/sourceguard"
  	"github.com/bluenviron/mediamtx/internal/stream"
  )
  
-@@ -124,6 +125,11 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
+@@ -130,7 +131,12 @@ func (s *Source) Run(params defs.StaticSourceRunParams) error {
  		return err
  	}
  
-+	address, err = sourceguard.Resolve(params.Context, address)
+-	sconn, err := srt.DialWithContext(params.Context, "srt", u.Host, conf)
++	address, err := sourceguard.Resolve(params.Context, u.Host)
 +	if err != nil {
 +		return err
 +	}
 +
- 	sconn, err := srt.DialWithContext(params.Context, "srt", address, conf)
++	sconn, err := srt.DialWithContext(params.Context, "srt", address, conf)
  	if err != nil {
  		return err
+ 	}
