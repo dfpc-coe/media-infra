@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v9.22.0 - 2026-12-30
+
+- :arrow_up: Update MediaMTX to 1.23.0
+
 ### v9.21.0 - 2026-12-25
 
 - :bug: A media segment of an outside HLS source was returned with every header the source sent, including its `Content-Type` - a user could point a Video Lease at a page of their own and have it served, as an active document, from the address of the Media Server. Only the headers a player needs are now passed on from an outside source, and every segment is sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`
