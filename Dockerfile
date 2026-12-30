@@ -1,7 +1,7 @@
 ARG BUILDPLATFORM
-ARG MEDIAMTX_BASE_IMAGE=bluenviron/mediamtx:1.22.1-ffmpeg
+ARG MEDIAMTX_BASE_IMAGE=bluenviron/mediamtx:1.23.0-ffmpeg
 ARG MEDIAMTX_REPO=https://github.com/bluenviron/mediamtx.git
-ARG MEDIAMTX_BRANCH=v1.22.1
+ARG MEDIAMTX_BRANCH=v1.23.0
 
 FROM --platform=$BUILDPLATFORM node:26-alpine AS app-builder
 
