@@ -25,7 +25,7 @@ const PORTS = [{
     Port: 8322,
     Protocol: 'tcp',
     Description: 'RTSPS Protocol',
-    Enabled: false
+    Enabled: true
 },{
     Name: 'RTMP',
     Port: 1935,
@@ -37,7 +37,7 @@ const PORTS = [{
     Port: 1936,
     Protocol: 'tcp',
     Description: 'RTMPS Protocol',
-    Enabled: false
+    Enabled: true
 },{
     Name: 'HLS',
     Port: 8888,
