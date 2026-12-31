@@ -128,7 +128,7 @@ async function resolveCoturnConfig(): Promise<{ host: string; secret: string } |
 
 /**
  * If ACM_CERTIFICATE_ARN is set, export the certificate and key
- * to /server.crt and /server.key for WebRTC encryption.
+ * to /server.crt and /server.key for WebRTC, RTSPS and RTMPS encryption.
  * Returns true if encryption was configured.
  */
 function configureACMCertificate(): boolean {
@@ -181,11 +181,12 @@ function configureACMCertificate(): boolean {
  * - authHTTPAddress
  * - webrtcAdditionalHosts
  * - webrtcEncryption (and related server key/cert paths)
+ * - rtspEncryption and rtmpEncryption (and related server key/cert paths)
  * - webrtcICEServers2 (when CoTURN is configured)
  */
 function generateConfig(
     webrtcAdditionalHosts: string[],
-    webrtcEncryption: boolean,
+    certificate: boolean,
     coturn: { host: string; secret: string } | null
 ): string {
     let config = fs.readFileSync('/mediamtx.yml', 'utf8');
@@ -212,7 +213,7 @@ function generateConfig(
     );
 
     // Override webrtcEncryption and related settings
-    if (webrtcEncryption) {
+    if (certificate) {
         config = config.replace(
             /^webrtcEncryption: .*/m,
             'webrtcEncryption: true'
@@ -230,6 +231,17 @@ function generateConfig(
         // Remove server key/cert paths if present
         config = config.replace(/^\s*webrtcServerKey:.*$/m, '');
         config = config.replace(/^\s*webrtcServerCert:.*$/m, '');
+    }
+
+    // With the same certificate, serve RTSPS and RTMPS alongside the plain ports
+    for (const protocol of ['rtsp', 'rtmp']) {
+        config = config.replaceAll(new RegExp(`^${protocol}Server(Key|Cert):.*\\n`, 'gm'), '');
+        config = config.replace(
+            new RegExp(`^${protocol}Encryption: .*`, 'm'),
+            certificate
+                ? `${protocol}Encryption: "optional"\n${protocol}ServerKey: /server.key\n${protocol}ServerCert: /server.crt`
+                : `${protocol}Encryption: "no"`
+        );
     }
 
     // Override webrtcICEServers2 with the CoTURN server when configured.
