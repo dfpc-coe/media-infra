@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+### v9.23.0 - 2026-12-31
+
 - :tada: With `ACM_CERTIFICATE_ARN` set, MediaMTX also serves RTSPS (8322) and RTMPS (1936). Plain RTSP and RTMP stay available
 
 ### v9.22.0 - 2026-12-30
