@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v9.24.0 - 2026-12-31
+
+- :rocket: A cached authorization of a CloudTAK video share link ends when the link expires
+
 ### v9.23.1 - 2026-12-31
 
 - :rocket: Open RTSPS (8322) and RTMPS (1936) in the security group and task port mappings

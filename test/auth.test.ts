@@ -80,6 +80,33 @@ test('getMediaMTXAuthCacheTTL', async (t) => {
 
         assert.equal(ttl, MEDIA_MTX_AUTH_CACHE_TTL_SECONDS);
     });
+
+    await t.test('caps share link cache entries to the link lifetime', () => {
+        const request = {
+            user: '',
+            password: '',
+            ip: '127.0.0.1',
+            action: 'read',
+            path: 'stream-a',
+            protocol: 'webrtc',
+            id: null
+        };
+
+        const soon = getMediaMTXAuthCacheTTL(baseConfig, {
+            ...request,
+            query: `controls=false&share=${jwt.sign({ path: 'stream-a' }, 'another-key', { expiresIn: 5 })}`
+        });
+        assert.ok(soon > 0);
+        assert.ok(soon <= 5);
+
+        const later = getMediaMTXAuthCacheTTL(baseConfig, {
+            ...request,
+            query: `share=${jwt.sign({ path: 'stream-a' }, 'another-key', { expiresIn: 3600 })}`
+        });
+        assert.equal(later, MEDIA_MTX_AUTH_CACHE_TTL_SECONDS);
+
+        assert.equal(getMediaMTXAuthCacheTTL(baseConfig, { ...request, query: 'share=invalid' }), MEDIA_MTX_AUTH_CACHE_TTL_SECONDS);
+    });
 });
 
 test('authenticateMediaMTXRequest', async (t) => {

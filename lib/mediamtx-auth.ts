@@ -35,6 +35,17 @@ export function getMediaMTXAuthCacheTTL(
 ): number {
     const ttl = MEDIA_MTX_AUTH_CACHE_TTL_SECONDS;
 
+    // CloudTAK has already verified the share link, only its expiry is read
+    const share = new URLSearchParams(auth.query).get('share');
+    if (share !== null) {
+        const decoded = jwt.decode(share);
+
+        if (decoded !== null && typeof decoded !== 'string' && typeof decoded.exp === 'number') {
+            const remaining = Math.floor(decoded.exp - (Date.now() / 1000));
+            return Math.max(1, Math.min(ttl, remaining));
+        }
+    }
+
     if (auth.user !== 'management' || !auth.password) {
         return ttl;
     }

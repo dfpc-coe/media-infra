@@ -32,6 +32,22 @@ ffmpeg -re -i <source> \
 
 If the source cannot publish WebRTC-safe media directly, publish it to a separate raw path and transcode that path into the user-facing path with FFmpeg; otherwise WebRTC will inherit the source codec profile and timestamps.
 
+## Share Links
+
+CloudTAK can create a time limited link to the WebRTC page of a secure Video Lease, which can be watched
+without a CloudTAK account. The link carries a token in its `share` query parameter, which MediaMTX passes
+to CloudTAK each time a viewer connects.
+
+- **Expiry and revocation limit who can start watching, not who is watching.** MediaMTX authorizes a WebRTC
+  viewer once, when the session starts. A viewer who connected before the link expired, or before the read
+  credentials of the lease were rotated, keeps watching until the stream stops or they disconnect.
+- **Revocation can lag by up to 5 minutes.** An approved request is cached for 5 minutes, or until the link
+  expires if that is sooner. After the read credentials are rotated or the lease is deleted, a cached link or
+  read credential can still start a new session until its entry ends.
+- **The token is part of the URL, so it is recorded wherever URLs are.** Browser history, and the
+  request logs of MediaMTX and of any load balancer or proxy in front of the Media Server, can contain it. This is a limit of those platforms and not something the Media Server can prevent. The token
+  only allows watching one stream, and stops working when the link expires.
+
 ## HLS Variant & Codec Support
 
 HLS is served using the fMP4 variant (`hlsVariant: fmp4` in `mediamtx.yml`), which supports
